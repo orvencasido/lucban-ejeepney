@@ -389,7 +389,54 @@ export class WorldManager {
           continue;
         }
 
-        // Closest point on AABB to circle center
+        if (c.polygon && c.polygon.length >= 3) {
+          const poly = c.polygon;
+          const inside = pointInPolygon(nx, nz, poly);
+          let bestDistSq = Infinity;
+          let bestCx = nx;
+          let bestCz = nz;
+
+          for (let j = 0; j < poly.length; j++) {
+            const a = poly[j];
+            const b = poly[(j + 1) % poly.length];
+            const abx = b.x - a.x;
+            const abz = b.z - a.z;
+            const lenSq = abx * abx + abz * abz;
+            if (lenSq < 0.0001) continue;
+            const t = Math.max(0, Math.min(1, ((nx - a.x) * abx + (nz - a.z) * abz) / lenSq));
+            const ex = a.x + t * abx;
+            const ez = a.z + t * abz;
+            const dSq = (nx - ex) * (nx - ex) + (nz - ez) * (nz - ez);
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              bestCx = ex;
+              bestCz = ez;
+            }
+          }
+
+          if (inside || bestDistSq < radius * radius) {
+            collided = true;
+            const dx = nx - bestCx;
+            const dz = nz - bestCz;
+            const dist = Math.sqrt(bestDistSq);
+            if (inside) {
+              // Push out past the nearest wall edge
+              if (dist > 0.001) {
+                nx = bestCx - (dx / dist) * radius;
+                nz = bestCz - (dz / dist) * radius;
+              } else {
+                nx += radius;
+              }
+            } else if (dist > 0.001) {
+              const push = radius - dist;
+              nx += (dx / dist) * push;
+              nz += (dz / dist) * push;
+            }
+          }
+          continue;
+        }
+
+        // Closest point on AABB to circle center (for axis-aligned custom landmarks)
         const closestX = Math.max(c.minX, Math.min(nx, c.maxX));
         const closestZ = Math.max(c.minZ, Math.min(nz, c.maxZ));
         const dx = nx - closestX;
@@ -443,4 +490,22 @@ function distToSegmentSq(
   const dx = px - cx;
   const dz = pz - cz;
   return dx * dx + dz * dz;
+}
+
+function pointInPolygon(
+  x: number,
+  z: number,
+  poly: Array<{ x: number; z: number }>
+): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x;
+    const zi = poly[i].z;
+    const xj = poly[j].x;
+    const zj = poly[j].z;
+    const intersect =
+      zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
 }

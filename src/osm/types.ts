@@ -57,6 +57,7 @@ export interface BuildingCollider {
   cz: number;
   halfW: number;
   halfD: number;
+  polygon?: WorldPoint[];
 }
 
 export interface OsmChunkData {

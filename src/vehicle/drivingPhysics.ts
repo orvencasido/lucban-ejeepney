@@ -34,7 +34,7 @@ export class DrivingPhysics {
   private readonly evAccel = 11.8; // Snappy EV torque
   private readonly brakeDecel = 19.0;
   private readonly drag = 0.65;
-  private readonly collisionRadius = 1.65;
+  private readonly collisionRadius = 1.1;
 
   teleport(x: number, z: number, headingDeg: number): void {
     this.x = x;

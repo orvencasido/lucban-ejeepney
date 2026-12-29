@@ -297,7 +297,7 @@ export function createLucbanLandmarks(): CustomLandmarksResult {
   // =========================================================================
   // 5. KAMAY NI HESUS HEALING CHURCH & 50-FT RISEN CHRIST GROTTO HILL
   // =========================================================================
-  const kamayPt = latLonToWorld(14.1018, 121.5688);
+  const kamayPt = latLonToWorld(14.1017, 121.56795);
   exclusionZones.push({ x: kamayPt.x, z: kamayPt.z, radius: 42 });
   {
     const kamay = new THREE.Group();

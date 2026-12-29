@@ -336,7 +336,7 @@ function buildBuildingMesh(
   const spanZ = maxZ - minZ;
   if (spanX < 1.5 || spanZ < 1.5) return null;
 
-  // Register 2D AABB collider for smooth vehicle bumping
+  // Register exact 2D polygon + AABB broadphase collider for smooth vehicle bumping on diagonal streets
   colliders.push({
     minX,
     maxX,
@@ -346,6 +346,7 @@ function buildBuildingMesh(
     cz: (minZ + maxZ) * 0.5,
     halfW: spanX * 0.5,
     halfD: spanZ * 0.5,
+    polygon: fp,
   });
 
   const mats = getMaterials();
