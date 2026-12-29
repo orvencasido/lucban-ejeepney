@@ -5,6 +5,7 @@ export interface InputActions {
   onToggleMap: () => void;
   onCycleTime: () => void;
   onCycleLivery: () => void;
+  onTogglePahiyas: () => void;
   onFirstInteraction: () => void;
 }
 
@@ -44,6 +45,7 @@ export class InputManager {
         if (code === 'KeyM') this.actions.onToggleMap();
         if (code === 'KeyL') this.actions.onCycleTime();
         if (code === 'KeyV') this.actions.onCycleLivery();
+        if (code === 'KeyP') this.actions.onTogglePahiyas();
       }
       this.keys.add(code);
     });

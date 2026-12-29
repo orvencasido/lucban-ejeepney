@@ -151,6 +151,12 @@ function bootstrap() {
     jeepney.cycleLivery();
   };
 
+  const pahiyasLabelEl = document.getElementById('pahiyas-label')!;
+  const togglePahiyas = () => {
+    const enabled = world.togglePahiyasMode();
+    pahiyasLabelEl.textContent = enabled ? 'Fiesta' : 'Plain';
+  };
+
   const toggleAudio = () => {
     sound.unlock();
     const nextMuted = !sound.isMuted();
@@ -165,6 +171,7 @@ function bootstrap() {
     onToggleMap: toggleMapModal,
     onCycleTime: cycleTime,
     onCycleLivery: cycleLivery,
+    onTogglePahiyas: togglePahiyas,
     onFirstInteraction: () => sound.unlock(),
   });
 
@@ -201,6 +208,10 @@ function bootstrap() {
   document.getElementById('btn-livery')!.addEventListener('click', () => {
     sound.unlock();
     cycleLivery();
+  });
+  document.getElementById('btn-pahiyas')!.addEventListener('click', () => {
+    sound.unlock();
+    togglePahiyas();
   });
   document.getElementById('btn-audio')!.addEventListener('click', toggleAudio);
   document.getElementById('btn-touch-toggle')!.addEventListener('click', () => {

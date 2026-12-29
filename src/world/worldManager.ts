@@ -6,8 +6,13 @@ import type { BuildingCollider, OsmRoad } from '../osm/types';
 import {
   buildChunkObject,
   disposeChunkObject,
+  setChunkPropsNightMode,
   type BuiltChunk,
 } from './chunkMeshBuilder';
+import {
+  createLucbanLandmarks,
+  type CustomLandmarksResult,
+} from './lucbanLandmarks';
 
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 
@@ -76,7 +81,9 @@ export class WorldManager {
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly groundPlane: THREE.Mesh;
   private readonly mountainGroup: THREE.Group;
+  private readonly landmarks: CustomLandmarksResult;
   private timeOfDay: TimeOfDay = 'day';
+  private pahiyasEnabled = true;
   private lastCenterKey = '';
 
   constructor(scene: THREE.Scene) {
@@ -98,6 +105,10 @@ export class WorldManager {
     // Distant stylized Mt. Banahaw silhouette on the SW horizon
     this.mountainGroup = this.createMountBanahawBackdrop();
     this.scene.add(this.mountainGroup);
+
+    // Custom 1:1 hand-crafted Lucban, Quezon landmarks (San Luis Church, Plaza Rizal, Municipal Hall, SLSU, Kamay ni Hesus)
+    this.landmarks = createLucbanLandmarks();
+    this.scene.add(this.landmarks.group);
 
     // Lighting
     this.hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x5c7c48, 0.9);
@@ -167,6 +178,16 @@ export class WorldManager {
     this.hemiLight.color.setHex(p.hemiSky);
     this.hemiLight.groundColor.setHex(p.hemiGround);
     this.hemiLight.intensity = p.hemiIntensity;
+
+    const isLowLight = mode === 'night' || mode === 'sunset';
+    this.landmarks.setNightMode(isLowLight);
+    setChunkPropsNightMode(isLowLight);
+  }
+
+  togglePahiyasMode(): boolean {
+    this.pahiyasEnabled = !this.pahiyasEnabled;
+    this.landmarks.setPahiyasMode(this.pahiyasEnabled);
+    return this.pahiyasEnabled;
   }
 
   getTimeOfDay(): TimeOfDay {
@@ -207,7 +228,7 @@ export class WorldManager {
         if (!this.chunks.has(key)) {
           // Immediately place starter/fallback chunk so there is never an empty void
           const fallback = getFallbackChunk(key, ncx, ncz);
-          const built = buildChunkObject(fallback);
+          const built = buildChunkObject(fallback, this.landmarks.exclusionZones);
           this.chunks.set(key, built);
           this.scene.add(built.group);
         }
@@ -254,7 +275,7 @@ export class WorldManager {
         this.scene.remove(existing.group);
         disposeChunkObject(existing);
 
-        const rebuilt = buildChunkObject(osmData);
+        const rebuilt = buildChunkObject(osmData, this.landmarks.exclusionZones);
         this.chunks.set(key, rebuilt);
         this.scene.add(rebuilt.group);
         this.fetchedOsm.add(key);
@@ -350,8 +371,12 @@ export class WorldManager {
     let nz = z;
     let collided = false;
 
+    const colliderSets: BuildingCollider[][] = [this.landmarks.colliders];
     for (const built of this.chunks.values()) {
-      const colliders: BuildingCollider[] = built.colliders;
+      colliderSets.push(built.colliders);
+    }
+
+    for (const colliders of colliderSets) {
       for (let i = 0; i < colliders.length; i++) {
         const c = colliders[i];
         // Quick broadphase check

@@ -171,6 +171,17 @@ function createSharedMaterials() {
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f8f4e, roughness: 0.85 });
   const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x3ca355, roughness: 0.82 });
 
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x555e68, roughness: 0.78, metalness: 0.35 });
+  const lampHeadMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3c4,
+    emissive: 0xffc857,
+    emissiveIntensity: 0.2,
+    roughness: 0.25,
+  });
+  const awningMats = [0xd64538, 0x168a63, 0x2665a8, 0xe89b2d].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72 })
+  );
+
   return {
     roadPrimary,
     roadSecondary,
@@ -184,7 +195,15 @@ function createSharedMaterials() {
     trunkMat,
     leafMat,
     palmLeafMat,
+    poleMat,
+    lampHeadMat,
+    awningMats,
   };
+}
+
+export function setChunkPropsNightMode(isNightOrSunset: boolean): void {
+  const mats = getMaterials();
+  mats.lampHeadMat.emissiveIntensity = isNightOrSunset ? 2.6 : 0.2;
 }
 
 function getMaterials() {
@@ -351,7 +370,36 @@ function buildBuildingMesh(
   buildingMesh.castShadow = true;
   buildingMesh.receiveShadow = true;
 
-  // Add a stylized church bell tower + cross on church landmarks
+  // Add recognizable Filipino roof eaves & ground-floor shophouse/sari-sari awnings
+  if (b.kind === 'commercial' || (b.kind === 'residential' && Math.abs(b.colorSeed) % 2 === 0)) {
+    const group = new THREE.Group();
+    group.add(buildingMesh);
+
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+
+    // Subtle overhanging corrugated/terracotta roof cap
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.min(spanX + 0.7, 36), 0.35, Math.min(spanZ + 0.7, 36)),
+      roofMat
+    );
+    cap.position.set(cx, b.height + 0.16, cz);
+    group.add(cap);
+
+    // Colorful Filipino sari-sari store / shophouse front awning
+    if (b.kind === 'commercial' && spanX >= 5 && spanZ >= 5) {
+      const awningMat = mats.awningMats[Math.abs(b.colorSeed) % mats.awningMats.length];
+      const awningW = Math.min(spanX * 0.78, 12);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(awningW, 0.16, 1.5), awningMat);
+      awning.position.set(cx, 3.1, minZ - 0.65);
+      awning.rotation.x = 0.28;
+      group.add(awning);
+    }
+
+    return group;
+  }
+
+  // Add a stylized church bell tower + cross on non-excluded chapels
   if (b.kind === 'church') {
     const group = new THREE.Group();
     group.add(buildingMesh);
@@ -454,13 +502,88 @@ function buildTreesGroup(trees: OsmChunkData['trees']): THREE.Group | null {
   return group;
 }
 
+function buildRoadStreetlights(roads: OsmRoad[]): THREE.Group | null {
+  const spots: Array<{ x: number; z: number; angle: number }> = [];
+
+  for (const road of roads) {
+    if (road.roadClass !== 'primary' && road.roadClass !== 'secondary' && road.roadClass !== 'tertiary') {
+      continue;
+    }
+    const pts = road.points;
+    const offset = road.width * 0.5 + 1.1;
+    let acc = 0;
+    const spacing = 38;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 1) continue;
+
+      const nx = -dz / len;
+      const nz = dx / len;
+      const angle = Math.atan2(nx, nz);
+
+      let d = spacing - (acc % spacing);
+      while (d < len && spots.length < 70) {
+        const t = d / len;
+        const side = spots.length % 2 === 0 ? 1 : -1;
+        spots.push({
+          x: a.x + dx * t + nx * offset * side,
+          z: a.z + dz * t + nz * offset * side,
+          angle: side > 0 ? angle + Math.PI : angle,
+        });
+        d += spacing;
+      }
+      acc += len;
+    }
+  }
+
+  if (spots.length === 0) return null;
+  const mats = getMaterials();
+  const group = new THREE.Group();
+
+  const poleGeom = new THREE.CylinderGeometry(0.1, 0.14, 6.8, 6);
+  const lampGeom = new THREE.BoxGeometry(0.45, 0.18, 0.85);
+  const poles = new THREE.InstancedMesh(poleGeom, mats.poleMat, spots.length);
+  const lamps = new THREE.InstancedMesh(lampGeom, mats.lampHeadMat, spots.length);
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i];
+    dummy.position.set(s.x, 3.4, s.z);
+    dummy.rotation.set(0, s.angle, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    poles.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(
+      s.x + Math.sin(s.angle) * 0.7,
+      6.75,
+      s.z + Math.cos(s.angle) * 0.7
+    );
+    dummy.updateMatrix();
+    lamps.setMatrixAt(i, dummy.matrix);
+  }
+
+  poles.instanceMatrix.needsUpdate = true;
+  lamps.instanceMatrix.needsUpdate = true;
+  group.add(poles, lamps);
+  return group;
+}
+
 export interface BuiltChunk {
   group: THREE.Group;
   colliders: BuildingCollider[];
   data: OsmChunkData;
 }
 
-export function buildChunkObject(data: OsmChunkData): BuiltChunk {
+export function buildChunkObject(
+  data: OsmChunkData,
+  exclusionZones: Array<{ x: number; z: number; radius: number }> = []
+): BuiltChunk {
   const group = new THREE.Group();
   group.name = `chunk_${data.key}`;
   const colliders: BuildingCollider[] = [];
@@ -476,9 +599,22 @@ export function buildChunkObject(data: OsmChunkData): BuiltChunk {
   }
 
   for (const b of data.buildings) {
+    // Skip generic OSM boxes right on top of our custom hand-crafted Lucban landmarks
+    const fp0 = b.footprint[0];
+    if (
+      fp0 &&
+      exclusionZones.some(
+        (ez) => (fp0.x - ez.x) ** 2 + (fp0.z - ez.z) ** 2 < ez.radius * ez.radius
+      )
+    ) {
+      continue;
+    }
     const obj = buildBuildingMesh(b, colliders);
     if (obj) group.add(obj);
   }
+
+  const lightsObj = buildRoadStreetlights(data.roads);
+  if (lightsObj) group.add(lightsObj);
 
   const treesObj = buildTreesGroup(data.trees);
   if (treesObj) group.add(treesObj);
