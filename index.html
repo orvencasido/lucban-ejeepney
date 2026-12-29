@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Drive a 1:1 scale Modern E-Jeepney through the real streets of Lucban, Quezon, Philippines in a 3D OpenStreetMap browser sandbox."
+    />
+    <title>Lucban E-Jeepney 3D — OpenStreetMap Free Roam</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f8a5f'/%3E%3Crect x='12' y='20' width='40' height='22' rx='5' fill='%23f7f9fb'/%3E%3Crect x='12' y='32' width='40' height='5' fill='%23f4b936'/%3E%3Ccircle cx='22' cy='46' r='5' fill='%231e2126'/%3E%3Ccircle cx='42' cy='46' r='5' fill='%231e2126'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="game-root">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top HUD Bar -->
+      <header class="hud-top">
+        <!-- GTA Rotating Minimap -->
+        <div class="minimap-wrap" id="minimap-wrap">
+          <canvas id="minimap-canvas" width="160" height="160"></canvas>
+          <div class="osm-badge" id="osm-status-badge" title="OpenStreetMap Live Streaming Status">
+            <span class="osm-dot"></span>
+            <span id="osm-status-text">Lucban 1:1</span>
+          </div>
+        </div>
+
+        <!-- Current Real Street Banner -->
+        <div class="street-banner" id="street-banner">
+          <div class="street-name" id="street-name">Quezon Avenue</div>
+          <div class="street-sub" id="gps-readout">Lucban, Quezon • 14.1135° N, 121.5566° E</div>
+        </div>
+
+        <!-- Right Quick Action Controls -->
+        <div class="hud-actions">
+          <button class="icon-btn" id="btn-map" title="Fast Travel Landmarks (M)" aria-label="Fast Travel">
+            <span class="btn-glyph">⌖</span>
+            <span class="btn-label">Map</span>
+          </button>
+          <button class="icon-btn" id="btn-time" title="Time of Day (L)" aria-label="Time of Day">
+            <span class="btn-glyph" id="time-glyph">☀</span>
+            <span class="btn-label" id="time-label">Day</span>
+          </button>
+          <button class="icon-btn" id="btn-cam" title="Switch Camera (C)" aria-label="Switch Camera">
+            <span class="btn-glyph">◎</span>
+            <span class="btn-label" id="cam-label">Chase</span>
+          </button>
+          <button class="icon-btn" id="btn-livery" title="Switch E-Jeepney Livery (V)" aria-label="Switch Livery">
+            <span class="btn-glyph">◈</span>
+            <span class="btn-label">Paint</span>
+          </button>
+          <button class="icon-btn" id="btn-audio" title="Mute / Unmute Audio" aria-label="Toggle Audio">
+            <span class="btn-glyph" id="audio-glyph">♫</span>
+            <span class="btn-label" id="audio-label">Sound</span>
+          </button>
+          <button class="icon-btn desktop-only-btn" id="btn-touch-toggle" title="Toggle On-Screen Touch Controller" aria-label="Toggle Touch Controls">
+            <span class="btn-glyph">⊞</span>
+            <span class="btn-label">Pad</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Speedometer Cluster -->
+      <aside class="speedo-panel" id="speedo-panel" aria-label="Speedometer">
+        <div class="speedo-gear" id="gear-indicator">N</div>
+        <div class="speedo-reading">
+          <span class="speedo-value" id="speed-value">0</span>
+          <span class="speedo-unit">km/h</span>
+        </div>
+      </aside>
+
+      <!-- Desktop Keyboard Hint Bar -->
+      <div class="pc-hints" id="pc-hints">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span>
+        <span><kbd>Space</kbd> Drift</span>
+        <span><kbd>H</kbd> Horn</span>
+        <span><kbd>C</kbd> Cam</span>
+        <span><kbd>M</kbd> Landmarks</span>
+      </div>
+
+      <!-- Mobile Vertical Portrait Controller -->
+      <section class="mobile-controller" id="mobile-controller" aria-label="Mobile Driving Controls">
+        <!-- Left Thumb: Tactile Steering Deck -->
+        <div class="steer-zone">
+          <div class="steer-pad" id="touch-steer-pad">
+            <div class="steer-side" id="touch-steer-left">◀</div>
+            <div class="steer-track">
+              <div class="steer-thumb" id="touch-steer-thumb"></div>
+            </div>
+            <div class="steer-side" id="touch-steer-right">▶</div>
+          </div>
+          <div class="control-caption">SLIDE OR TAP TO STEER</div>
+        </div>
+
+        <!-- Right Thumb: Utility Pills + Vertical Pedals -->
+        <div class="pedal-zone">
+          <div class="utility-row">
+            <button class="mini-pill" id="touch-horn" type="button">HORN</button>
+            <button class="mini-pill" id="touch-drift" type="button">DRIFT</button>
+          </div>
+          <div class="pedal-row">
+            <button class="pedal-btn pedal-brake" id="touch-brake" type="button">
+              <span class="pedal-arrow">▼</span>
+              <span class="pedal-text">REV</span>
+            </button>
+            <button class="pedal-btn pedal-gas" id="touch-gas" type="button">
+              <span class="pedal-arrow">▲</span>
+              <span class="pedal-text">GAS</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Fast Travel / Landmarks Modal -->
+      <div class="modal-backdrop hidden" id="teleport-modal" role="dialog" aria-modal="true" aria-labelledby="teleport-title">
+        <div class="modal-card">
+          <div class="modal-header">
+            <div>
+              <h2 id="teleport-title">Lucban, Quezon Landmarks</h2>
+              <p class="modal-sub">Teleport your Modern E-Jeepney anywhere in Lucban (1:1 OSM)</p>
+            </div>
+            <button class="close-btn" id="btn-close-map" aria-label="Close">✕</button>
+          </div>
+          <div class="landmark-list" id="landmark-list"></div>
+        </div>
+      </div>
+
+      <!-- Start Overlay -->
+      <div class="welcome-overlay" id="welcome-overlay">
+        <div class="welcome-card">
+          <div class="welcome-eyebrow">OPENSTREETMAP 1:1 • QUEZON, PHILIPPINES</div>
+          <h1>Lucban E-Jeepney</h1>
+          <p class="welcome-desc">
+            Free-roam the real streets of Lucban, Quezon at 1:1 scale behind the wheel of a Modern E-Jeepney.
+            Streams roads &amp; 3D buildings live from OpenStreetMap as you explore.
+          </p>
+          <div class="welcome-controls-grid">
+            <div class="welcome-ctrl">
+              <strong>PC / Desktop</strong>
+              <span>WASD / Arrows • Space Drift • H Horn • C Camera</span>
+            </div>
+            <div class="welcome-ctrl">
+              <strong>Mobile Portrait</strong>
+              <span>Left Steering Pad • Right Gas / Rev / Drift Pedals</span>
+            </div>
+          </div>
+          <button class="start-btn" id="btn-start-drive" type="button">Start Driving in Poblacion</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
